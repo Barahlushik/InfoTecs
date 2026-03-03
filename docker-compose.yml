@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: infotecs-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: infotecs-db
+      POSTGRES_USER: mark-kriger
+      POSTGRES_PASSWORD: moon
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mark-kriger -d infotecs-db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pgweb:
+    image: sosedoff/pgweb
+    container_name: infotecs-pgweb
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGWEB_DATABASE_URL: postgres://mark-kriger:moon@postgres:5432/infotecs-db?sslmode=disable
+    ports:
+      - "8081:8081"
+
+  infotecs-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: infotecs-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=infotecs-db;Username=mark-kriger;Password=moon
+    ports:
+      - "8080:8080"
+
+volumes:
+  postgres_data:
